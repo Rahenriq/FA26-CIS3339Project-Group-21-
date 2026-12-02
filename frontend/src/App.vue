@@ -1,133 +1,128 @@
-<!-- This is the main frontend file. It displays a navigation bar and rendered components. -->
+<!-- Main layout: navigation bar + rendered route -->
+<script setup>
+import { ref, onMounted } from 'vue';
+import { useToast } from 'vue-toastification';
+import { useLoggedInUserStore } from './store/loggedInUser';
+import { getOrgName } from './api/api';
+import logoUrl from './assets/DanPersona.svg';
+
+const toast = useToast();
+const user = useLoggedInUserStore();
+const orgName = ref('Dataplatform');
+
+onMounted(async () => {
+  try {
+    orgName.value = await getOrgName();
+  } catch (err) {
+    // err.message is already readable (api.js interceptor)
+    console.error('Could not load organization name:', err);
+    toast.error(`Could not load organization name: ${err.message}`);
+  }
+});
+
+function logout() {
+  user.logout();
+  toast.info('You have been logged out!');
+}
+</script>
 
 <template>
   <main class="flex flex-row">
     <div id="_container" class="min-h-screen">
       <header class="w-full">
         <section class="text-center">
-          <img class="m-auto" src="@\assets\DanPersona.svg" />
+          <img class="m-auto" :src="logoUrl" alt="Data Platform logo" />
         </section>
-        <!--Navigation bar-->
         <nav class="mt-10">
           <ul class="flex flex-col gap-4">
-            <!-- Dashboard link -->
-            <li>
+            <li v-if="user.isLoggedIn">
               <router-link to="/">
-                <span style="position: relative; top: 6px" class="material-icons">dashboard</span>
+                <span class="material-icons nav-icon">dashboard</span>
                 Dashboard
               </router-link>
             </li>
-            <!--Login link - Link only shows is user is logged out-->
             <li v-if="!user.isLoggedIn">
               <router-link to="/login">
-                <span style="position:relative; top: 6px" class="material-icons">login</span>
+                <span class="material-icons nav-icon">login</span>
                 Login
               </router-link>
             </li>
-            <!--Logout link - Link only shows is user is logged in-->
-            <li v-if="user.isLoggedIn" @click.prevent="user.logout" style="cursor: pointer;">
-              <span style="position:relative; top: 6px" class="material-icons">logout</span>
-              Logout
-            </li>
-            <!--Client Intake Form link - only shows if user is an editor-->
-            <li v-if="user.role === 'editor'">
-              <router-link to="/clientform">
-                <span style="position: relative; top: 6px" class="material-icons">people</span>
-                Client Intake Form
-              </router-link>
-            </li>
-            <!--Create Event link - only shows if user is an editor-->
-            <li v-if="user.role === 'editor'">
-              <router-link to="/eventform">
-                <span style="position: relative; top: 6px" class="material-icons">event</span>
-                Create Event
-              </router-link>
-            </li>
-            <!--Create Service link - only shows if user is an editor-->
-            <li v-if="user.role === 'editor'">
-              <router-link to="/serviceform">
-                <span style="position: relative; top: 6px" class="material-icons">volunteer_activism</span>
-                Create Service
-              </router-link>
-            </li>
-            <!--Find Client link - only shows if user is logged in-->
             <li v-if="user.isLoggedIn">
-              <router-link to="/findclient">
-                <span style="position: relative; top: 6px" class="material-icons">search</span>
-                Find Client
-              </router-link>
+              <a href="#" @click.prevent="logout">
+                <span class="material-icons nav-icon">logout</span>
+                Logout
+              </a>
             </li>
-            <!--Find Event link - only shows if user is logged in-->
-            <li v-if="user.isLoggedIn">
-              <router-link to="/findevents">
-                <span style="position: relative; top: 6px" class="material-icons">search</span>
-                Find Event
-              </router-link>
-            </li>
-            <!--Find Service link - only shows if user is logged in-->
-            <li v-if="user.isLoggedIn">
-              <router-link to="/findservice">
-                <span style="position: relative; top: 6px" class="material-icons">search</span>
-                Find Service
-              </router-link>
-            </li>
+            <!-- editor-only links -->
+            <template v-if="user.isEditor">
+              <li>
+                <router-link to="/clientform">
+                  <span class="material-icons nav-icon">people</span>
+                  Client Intake Form
+                </router-link>
+              </li>
+              <li>
+                <router-link to="/eventform">
+                  <span class="material-icons nav-icon">event</span>
+                  Create Event
+                </router-link>
+              </li>
+              <li>
+                <router-link to="/serviceform">
+                  <span class="material-icons nav-icon">volunteer_activism</span>
+                  Create Service
+                </router-link>
+              </li>
+            </template>
+            <template v-if="user.isLoggedIn">
+              <li>
+                <router-link to="/findclient">
+                  <span class="material-icons nav-icon">search</span>
+                  Find Client
+                </router-link>
+              </li>
+              <li>
+                <router-link to="/findevents">
+                  <span class="material-icons nav-icon">search</span>
+                  Find Event
+                </router-link>
+              </li>
+              <li>
+                <router-link to="/findservice">
+                  <span class="material-icons nav-icon">search</span>
+                  Find Service
+                </router-link>
+              </li>
+            </template>
           </ul>
         </nav>
+        <p v-if="user.isLoggedIn" class="mt-10 text-sm opacity-80">
+          Signed in as <strong>{{ user.name }}</strong> ({{ user.role }})
+        </p>
       </header>
     </div>
     <div class="grow w-4/5">
-      <!--Organization Name Header-->
-      <section class="justify-end items-center h-24 flex"
-        style="background: linear-gradient(250deg, #c8102e 70%, #efecec 50.6%)">
-        <h1 class="mr-20 text-3xl text-white"> {{ orgName }}</h1>
+      <section
+        class="justify-end items-center h-24 flex"
+        style="background: linear-gradient(250deg, #c8102e 70%, #efecec 50.6%)"
+      >
+        <h1 class="mr-20 text-3xl text-white">{{ orgName }}</h1>
       </section>
-      <!--Page Content-->
       <div>
-        <router-view></router-view>
+        <router-view :key="$route.fullPath" />
       </div>
     </div>
   </main>
 </template>
-
-<script setup>
-// MIGRATION NOTE: <script> + export default { ... } -> <script setup>.
-// Everything declared at the top level is automatically available to the template,
-// so the old `setup() { return { user } }` wrapper is no longer needed.
-import { ref, onMounted } from 'vue'
-import { useLoggedInUserStore } from './store/loggedInUser'
-import { getOrgName } from './api/api'
-import { useToast } from 'vue-toastification'
-
-//Notifications
-const toast = useToast()
-
-// Pinia store holding the logged in user (the template uses user.isLoggedIn, user.role and user.logout)
-const user = useLoggedInUserStore()
-
-// MIGRATION NOTE: data() { return { orgName } } -> ref()
-// (use orgName.value in script; the template still just uses {{ orgName }})
-const orgName = ref('Dataplatform')
-
-// MIGRATION NOTE: async created() -> onMounted()
-// loads the organization name from the API when the component is mounted
-onMounted(async () => {
-  try {
-    orgName.value = await getOrgName()
-  } catch (error) {
-    // F2 fix: the old `catch { throw (error) }` referenced an undefined variable.
-    // Keep the default name and tell the user instead of crashing.
-    toast.error(error.message || 'Could not load the organization name')
-  }
-})
-
-// MIGRATION NOTE: methods.logout was removed. It was never called (the template uses user.logout from the
-// Pinia store) and it used this.$store / this.$router, which do not exist in a Pinia + Composition API app.
-</script>
 
 <style scoped>
 #_container {
   background-color: #c8102e;
   color: white;
   padding: 18px;
+}
+.nav-icon {
+  position: relative;
+  top: 6px;
 }
 </style>

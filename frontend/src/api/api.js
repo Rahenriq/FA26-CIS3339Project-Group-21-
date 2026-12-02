@@ -1,217 +1,144 @@
-// This file contains all API calls to the API endpoints
-// import axios to make API calls
-import axios from 'axios'
+// All calls to the backend REST API.
+//
+// Error handling is centralized in ONE response interceptor (F2): every failed
+// request rejects with an Error whose .message is already a short, human-readable
+// string, so components never translate errors themselves.
+import axios from 'axios';
 
-// Create HTTP client with the base URL, and specify that the data sent in the request body is JSON
+export const TOKEN_KEY = 'authToken';
+
 const apiClient = axios.create({
+  // VITE_ROOT_API is read at build time from frontend/.env (see README)
   baseURL: import.meta.env.VITE_ROOT_API,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-})
+  headers: { 'Content-Type': 'application/json' },
+  timeout: 15000
+});
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-// If user logs in successfully, this sets a header on "apiClient" called "Authorization" with
-// the value "Bearer <token>". This security token is used to validate API calls
+// ---------------------------------------------------------------- auth header
 export function setAuthHeader(token) {
-  apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`
+  apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 }
 
-// When user logs out, this function removes the Authorization header from apiClient
 export function removeAuthHeader() {
-  delete apiClient.defaults.headers.common['Authorization']
+  delete apiClient.defaults.headers.common['Authorization'];
 }
 
-// Called on 401. api.js cannot import the Pinia store/router (circular import),
-// so main.js registers a handler that clears the session and redirects to /login.
-let onUnauthorized = () => {}
-export function setUnauthorizedHandler(handler) {
-  onUnauthorized = handler
+// ---------------------------------------------------------------- interceptor
+// Called on any 401 (except the login request itself). main.js registers a handler
+// that clears the Pinia session and redirects to /login - kept as a callback so this
+// module doesn't import the store/router (which would be a circular import).
+let onUnauthorized = () => {};
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn;
 }
 
-// ---------------------------------------------------------------------------
-// Centralized error handling (F2)
-// ---------------------------------------------------------------------------
-// Pulls a short readable message out of whatever the server sent back
-function extractServerMessage(data) {
-  if (!data) return null
-  if (typeof data === 'string') return data
-  let message = data.message ?? data.error
-  if (typeof message === 'string') {
-    // validation errors may arrive as a JSON string: { errors: [{ msg }] }
-    try {
-      const json = JSON.parse(message)
-      if (json.errors) message = json.errors[0].msg
-    } catch (parseError) {
-      // not JSON, keep the original string
-    }
-    return message
+export function toErrorMessage(error) {
+  if (!error.response) {
+    return error.code === 'ECONNABORTED' ? 'The server took too long to respond' : 'Unable to reach the server';
   }
-  return null
+  const body = error.response.data;
+  if (typeof body === 'string' && body.trim() && !body.trim().startsWith('<')) return body;
+  if (body && typeof body === 'object') {
+    if (typeof body.error === 'string') return body.error;
+    if (typeof body.message === 'string') return body.message;
+  }
+  return `Request failed (${error.response.status})`;
 }
 
-// MIGRATION NOTE: this single interceptor replaces ~200 lines of repeated
-// `try { ... } catch (error) { throw error.response.data }` in every API function.
-// It is the ONLY place that turns errors into messages; components just show error.message.
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    // No response at all => network failure / backend down
-    if (!error.response) {
-      return Promise.reject(new Error('Unable to reach the server'))
+    if (axios.isCancel(error)) return Promise.reject(error);
+
+    const status = error.response?.status ?? null;
+    const isLoginRequest = error.config?.url?.includes('/users/login');
+
+    if (status === 401 && !isLoginRequest) {
+      localStorage.removeItem(TOKEN_KEY);
+      removeAuthHeader();
+      onUnauthorized();
     }
 
-    const { status, data } = error.response
-
-    // 401 on a protected call => session is invalid/expired: clear token + Pinia state, go to /login.
-    // (Login itself returns 400 for bad credentials, so a wrong password does not trigger this.)
-    if (status === 401) {
-      logoutUser()
-      onUnauthorized()
-      return Promise.reject(new Error('Your session has expired. Please log in again.'))
-    }
-
-    const message = extractServerMessage(data) || `Request failed (${status})`
-    return Promise.reject(new Error(message))
+    const normalized = new Error(toErrorMessage(error));
+    normalized.status = status;
+    return Promise.reject(normalized);
   }
-)
+);
 
-// ---------------------------------------------------------------------------
-// Login related API calls
-// ---------------------------------------------------------------------------
-// API call to log the user in
+// Helper: every API function just returns the response body
+const get = (url, config) => apiClient.get(url, config).then((r) => r.data);
+const post = (url, body) => apiClient.post(url, body).then((r) => r.data);
+const put = (url, body, config) => apiClient.put(url, body, config).then((r) => r.data);
+const del = (url) => apiClient.delete(url).then((r) => r.data);
+
+// ---------------------------------------------------------------- login
 export async function loginUser(username, password) {
-  const response = await apiClient.post('/users/login', { username, password })
-  const token = response.data.token
-  localStorage.setItem('authToken', token)
-  setAuthHeader(token)
-  return token
+  const { token } = await post('/users/login', { username, password });
+  localStorage.setItem(TOKEN_KEY, token);
+  setAuthHeader(token);
+  return token;
 }
 
-// API call to log the user out
 export function logoutUser() {
-  localStorage.removeItem('authToken')
-  removeAuthHeader()
+  localStorage.removeItem(TOKEN_KEY);
+  removeAuthHeader();
 }
 
-// Org related API calls
-export const getOrgName = async () => (await apiClient.get('/org')).data
+// ---------------------------------------------------------------- org
+export const getOrgName = () => get('/org');
 
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
-export const getEvents = async () => (await apiClient.get('/events/')).data
+// ---------------------------------------------------------------- events
+export const getEvents = () => get('/events');
+export const getEventById = (id) => get(`/events/id/${id}`);
+export const searchEvents = (query) =>
+  get('/events/search', {
+    params:
+      query.searchBy === 'date'
+        ? { searchBy: 'date', eventDate: query.eventDate || '' }
+        : { searchBy: 'name', name: query.name || '' }
+  });
+export const getClientEvents = (id) => get(`/events/client/${id}`);
+export const getNonClientEvents = (id) => get(`/events/client/${id}/not-registered`);
+export const getEventAttendees = (id) => get(`/events/attendees/${id}`);
+export const getEventsByServiceId = (id) => get(`/events/service/${id}`);
+export const createEvent = (eventData) => post('/events', eventData);
+export const updateEvent = (id, eventData) => put(`/events/update/${id}`, eventData);
+export const deleteEvent = (id) => del(`/events/${id}`);
+export const getAttendance = () => get('/events/attendance');
 
-export const getEventById = async (id) => (await apiClient.get(`/events/id/${id}`)).data
+// registration (B1): resolves to { message, ... } for both first-time and repeat calls
+export const registerAttendee = (eventId, clientId) =>
+  put('/events/register', {}, { params: { event: eventId, client: clientId } });
+export const deregisterAttendee = (eventId, clientId) =>
+  put('/events/deregister', {}, { params: { event: eventId, client: clientId } });
 
-// GET events based on search query
-export const searchEvents = async (query) => {
-  const params = {}
-  if (query.searchBy === 'name') {
-    params.searchBy = query.searchBy
-    params.name = query.name || ''
-  } else if (query.searchBy === 'date') {
-    params.searchBy = 'date'
-    params.eventDate = query.eventDate || ''
-  }
-  return (await apiClient.get('/events/search', { params })).data
-}
+// ---------------------------------------------------------------- clients
+export const getClients = () => get('/clients');
+export const getClientById = (id) => get(`/clients/id/${id}`);
+export const searchClients = (query) =>
+  get('/clients/search', {
+    params:
+      query.searchBy === 'number'
+        ? { searchBy: 'number', phoneNumber: query.phoneNumber || '' }
+        : { searchBy: 'name', firstName: query.firstName || '', lastName: query.lastName || '' }
+  });
+export const createClient = (client) => post('/clients', client);
+export const updateClient = (id, client) => put(`/clients/update/${id}`, client);
+export const deleteClientbyId = (id) => del(`/clients/${id}`);
+export const getClientsByZipCode = () => get('/clients/byzip');
 
-// GET events for which a client is signed up
-export const getClientEvents = async (id) => (await apiClient.get(`/events/client/${id}`)).data
+// ---------------------------------------------------------------- services
+export const getServices = () => get('/services');
+export const getServiceById = (id) => get(`/services/id/${id}`);
+export const searchServices = (query) =>
+  get('/services/search', {
+    params:
+      query.searchBy === 'description'
+        ? { searchBy: 'description', description: query.description || '' }
+        : { searchBy: 'name', name: query.name || '' }
+  });
+export const createService = (service) => post('/services', service);
+export const updateService = (id, service) => put(`/services/update/${id}`, service);
+export const deleteService = (id) => del(`/services/${id}`);
 
-// GET events for which a client is not signed up
-export const getNonClientEvents = async (id) =>
-  (await apiClient.get(`/events/client/${id}/not-registered`)).data
-
-// GET all attendees for an event
-export const getEventAttendees = async (id) => (await apiClient.get(`/events/attendees/${id}`)).data
-
-// GET all events for a given service
-export const getEventsByServiceId = async (id) =>
-  (await apiClient.get(`/events/service/${id}`)).data
-
-// POST new event
-export const createEvent = async (eventData) => (await apiClient.post('/events/', eventData)).data
-
-// PUT update event
-export const updateEvent = async (id, eventData) =>
-  (await apiClient.put(`/events/update/${id}`, eventData)).data
-
-// PUT add attendee to event
-// B1 contract: returns the created record, or { message: 'Already registered' }
-export const registerAttendee = async (eventId, clientId) =>
-  (await apiClient.put('/events/register', {}, { params: { event: eventId, client: clientId } })).data
-
-// PUT remove attendee from event
-// B1 contract: returns the removed record, or { message: 'Not registered' }
-export const deregisterAttendee = async (eventId, clientId) =>
-  (await apiClient.put('/events/deregister', {}, { params: { event: eventId, client: clientId } }))
-    .data
-
-// DELETE event by ID
-export const deleteEvent = async (id) => (await apiClient.delete(`/events/${id}`)).data
-
-// GET events for last two months (dashboard)
-export const getAttendance = async () => (await apiClient.get('/events/attendance')).data
-
-// ---------------------------------------------------------------------------
-// Clients
-// ---------------------------------------------------------------------------
-export const getClients = async () => (await apiClient.get('/clients')).data
-
-export const getClientById = async (id) => (await apiClient.get(`/clients/id/${id}`)).data
-
-// GET clients based on search query
-export const searchClients = async (query) => {
-  const params = {}
-  if (query.searchBy === 'name') {
-    params.searchBy = query.searchBy
-    params.firstName = query.firstName || ''
-    params.lastName = query.lastName || ''
-  } else if (query.searchBy === 'number') {
-    params.searchBy = query.searchBy
-    params.phoneNumber = query.phoneNumber || ''
-  }
-  return (await apiClient.get('/clients/search', { params })).data
-}
-
-export const createClient = async (newClient) => (await apiClient.post('/clients', newClient)).data
-
-export const updateClient = async (id, updatedClient) =>
-  (await apiClient.put(`/clients/update/${id}`, updatedClient)).data
-
-export const deleteClientbyId = async (id) => (await apiClient.delete(`/clients/${id}`)).data
-
-// GET client counts per zip code (dashboard)
-export const getClientsByZipCode = async () => (await apiClient.get('/clients/byzip')).data
-
-// ---------------------------------------------------------------------------
-// Services
-// ---------------------------------------------------------------------------
-export const getServices = async () => (await apiClient.get('/services/')).data
-
-export const getServiceById = async (id) => (await apiClient.get(`/services/id/${id}`)).data
-
-// GET services based on search query
-export const searchServices = async (query) => {
-  const params = { searchBy: query.searchBy }
-  if (query.searchBy === 'name') {
-    params.name = query.name || ''
-  } else if (query.searchBy === 'description') {
-    params.description = query.description
-  }
-  return (await apiClient.get('/services/search', { params })).data
-}
-
-export const createService = async (newService) =>
-  (await apiClient.post('/services', newService)).data
-
-export const updateService = async (id, updatedService) =>
-  (await apiClient.put(`/services/update/${id}`, updatedService)).data
-
-export const deleteService = async (id) => (await apiClient.delete(`/services/${id}`)).data
-
-// used claude ai to help remove the code to remove repeated try/catch blocks and centralize error handling in one place.
+export default apiClient;

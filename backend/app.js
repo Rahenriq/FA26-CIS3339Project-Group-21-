@@ -1,61 +1,49 @@
-// This is the main file for the backend
+// Express application setup. Exported without listening so tests can import it;
+// server.js connects to MongoDB and starts listening.
 
-// import functionalities
 const express = require('express');
 const mongoose = require('mongoose');
 const morgan = require('morgan');
-
 const cors = require('cors');
-// allow using a .env file
-require('dotenv').config(); //require the dotenv
+require('./config'); // loads backend/.env
 
-// creates a new instance of express application
+const { errorHandler, notFoundHandler } = require('./utils/errorHandler');
+
 const app = express();
 
-// add cors header to the server
+// CORS: only the configured frontend origin may call the API (S1).
+// CORS_ORIGIN may hold one origin, or several separated by commas (e.g. local + deployed).
+const allowedOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: '*'
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins
   })
 );
 
-// suppress mongoose warning to prepare for new version
-mongoose.set('strictQuery', false);
+app.use(express.json({ limit: '100kb' }));
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
-// sets up mongoose for the mongoDB connection
-mongoose
-  .connect(process.env.MONGO_URL)
-  .then(() => {
-    console.log('Database connection Success!');
-  })
-  .catch((err) => {
-    console.error('Mongo Connection Error', err);
+// Health check (B2) - public, used to confirm a deployment is up
+app.get('/health', (req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+  res.status(connected ? 200 : 503).json({
+    status: connected ? 'ok' : 'degraded',
+    db: connected ? 'connected' : 'disconnected'
   });
+});
 
-// declare port number for the api
-const PORT = process.env.PORT || 3000;
-
-// setup and access request body
-app.use(express.json());
-app.use(morgan('dev'));
-
-// setup middle ware for routes
 app.use('/clients', require('./routes/clients'));
 app.use('/events', require('./routes/events'));
 app.use('/org', require('./routes/org'));
 app.use('/services', require('./routes/services'));
 app.use('/users', require('./routes/users'));
 
-app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-});
+// must come after every route
+app.use(notFoundHandler);
+app.use(errorHandler);
 
-// error handler
-app.use(function (err, req, res, next) {
-  // logs error and error code to console
-  console.error(err.message, req);
-  if (!err.statusCode) {
-    err.statusCode = 500;
-  }
-  res.status(err.statusCode).send(err.message);
-});
+module.exports = app;
