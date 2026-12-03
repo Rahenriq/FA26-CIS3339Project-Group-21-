@@ -1,243 +1,10 @@
-<!-- This view allows a user to view/update a specific client's information. -->
-<template>
-  <main>
-    <!--Header-->
-    <h1 class="font-bold text-4xl text-red-700 tracking-widest text-center mt-10">
-      Client Details
-    </h1>
-    <div class="px-10 py-20">
-      <!-- grid container -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
-        <h2 class="text-2xl font-bold">Personal Details</h2>
-        <!-- First Name input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">First Name</span>
-            <span style="color: #ff0000">*</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              placeholder v-model="client.firstName" />
-          </label>
-          <!-- Validation error messages -->
-          <span v-if="v$.client.firstName.$error" class="text-red-500">
-            First Name is required
-          </span>
-        </div>
-
-        <!-- Middle name input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Middle Name</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              placeholder v-model="client.middleName" />
-          </label>
-        </div>
-
-        <!-- Last Name input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Last Name</span>
-            <span style="color: #ff0000">*</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              placeholder v-model="client.lastName" />
-          </label>
-          <!-- Validation error messages -->
-          <span v-if="v$.client.lastName.$error" class="text-red-500">
-            Last Name is required
-          </span>
-        </div>
-        <div></div>
-        <!-- Email input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Email</span>
-            <input type="email"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="client.email" />
-          </label>
-          <!-- Validation error messages -->
-          <span v-if="v$.client.email.$error" class="text-red-500">
-            Valid Email is required
-          </span>
-        </div>
-        <!-- Phone number input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Phone Number</span>
-            <span style="color: #ff0000">*</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              pattern="^[0-9]{3}[0-9]{3}[0-9]{4}$" v-model="client.phoneNumber.primary" />
-          </label>
-          <!-- Validation error messages -->
-          <span v-if="v$.client.phoneNumber.primary.$error" class="text-red-500">
-            <span v-if="v$.client.phoneNumber.primary.required.$invalid">Phone Number is required</span>
-            <span
-              v-else-if="!v$.client.phoneNumber.primary.required.$invalid && v$.client.phoneNumber.primary.numeric.$invalid">
-              Phone Number must contain only digits
-            </span>
-            <span
-              v-else-if="!v$.client.phoneNumber.primary.required.$invalid && !v$.client.phoneNumber.primary.numeric.$invalid && (v$.client.phoneNumber.primary.minLength.$invalid || v$.client.phoneNumber.primary.maxLength.$invalid)">
-              Phone Number must be exactly 10 digits
-            </span>
-          </span>
-        </div>
-        <!-- Alternative phone number input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Alternative Phone Number</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              pattern="[0-9]{3}[0-9]{3}[0-9]{4}" v-model="client.phoneNumber.alternate" />
-          </label>
-        </div>
-      </div>
-
-      <!-- grid container -->
-      <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
-        <h2 class="text-2xl font-bold">Address Details</h2>
-        <!-- Address 1 input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Address Line 1</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="client.address.line1" />
-          </label>
-        </div>
-        <!-- Address 2 input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Address Line 2</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="client.address.line2" />
-          </label>
-        </div>
-        <!-- City input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">City</span>
-            <span style="color: #ff0000">*</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="client.address.city" />
-          </label>
-          <!-- Validation error messages -->
-          <span v-if="v$.client.address.city.$error" class="text-red-500">
-            City is required
-          </span>
-        </div>
-        <div></div>
-        <!-- County input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">County</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="client.address.county" />
-          </label>
-        </div>
-        <!-- Zip code input field -->
-        <div class="flex flex-col">
-          <label class="block">
-            <span class="text-gray-700">Zip Code</span>
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="client.address.zip" />
-          </label>
-        </div>
-        <div></div>
-      </div>
-
-      <!-- grid container -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
-        <div class="flex justify-between mt-10 mr-20"></div>
-        <!--Update Client submit button-->
-        <div class="flex justify-between mt-10 mr-20">
-          <button @click="submitUpdateClient" type="submit" class="bg-green-700 disabled:opacity-50 text-white rounded"
-            :disabled="user.role === 'viewer'">
-            Update Client
-          </button>
-        </div>
-        <!--Delete Client button-->
-        <div class="flex justify-between mt-10 mr-20">
-          <button @click="submitDeleteClient" type="submit" class="bg-red-700 disabled:opacity-50 text-white rounded"
-            :disabled="user.role === 'viewer'">
-            Delete Client
-          </button>
-        </div>
-        <!--Go back button-->
-        <div class="flex justify-between mt-10 mr-20">
-          <button type="reset" class="border border-red-700 bg-white text-red-700 rounded" @click="router.back()">
-            Go back
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <hr class="mt-10 mb-10" />
-
-    <!-- Client Event Information -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10 mr-10">
-      <div class="ml-10">
-        <h2 class="text-2xl font-bold">Events for Client</h2>
-        <h3 class="italic">Click table row to view event details</h3>
-      </div>
-      <div class="flex flex-col col-span-2">
-        <table class="min-w-full shadow-md rounded">
-          <thead class="bg-gray-50 text-xl">
-            <tr>
-              <th class="p-4 text-left">Event Name</th>
-              <th class="p-4 text-left">Date</th>
-              <th class="p-4"></th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-300">
-            <tr @click="$router.push({ name: 'eventdetails', params: { id: event._id } })" 
-            v-for="event in clientEvents" :key="event._id" class="cursor-pointer" 
-              :class="{ 'hoverRow': hoverId === event._id }" @mouseenter="hoverId = event._id" @mouseleave="hoverId = null">
-              <td class="p-2 text-left">{{ event.name }}</td>
-              <td class="p-2 text-left">{{ formatDate(event.date) }}</td>
-              <td class="p-2 text-right">
-                <span class="remove-btn-wrapper">
-                  <span class="remove-btn text-gray-400 cursor-pointer"
-                    @click.stop="removeClientFromEvent(client._id, event._id)" v-if="hoverId === event._id">X</span>
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="flex flex-col">
-        <!--MultiSelect to add client to events-->
-        <VueMultiselect
-          class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 cursor-pointer"
-          v-model="eventsSelected" :options="eventsFiltered" :custom-label="nameWithDate" :multiple="true"
-          :close-on-select="true" placeholder="Select Events to be added" label="date" track-by="name" />
-        <div class="flex justify-between">
-          <!--button to add client to events-->
-          <button @click="addClientToEvent" type="submit" class="mt-5 bg-red-700 disabled:opacity-50 text-white rounded"
-            :disabled="eventsSelected.length === 0 || user.role === 'viewer'">
-            Add Client to Selected Events
-          </button>
-        </div>
-      </div>
-
-    </div>
-  </main>
-</template>
-
+<!-- View / update one client, and manage the client's event registrations -->
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import useVuelidate from '@vuelidate/core'
-import { required, email, numeric, minLength, maxLength } from '@vuelidate/validators'
-import VueMultiselect from 'vue-multiselect'
-import { useLoggedInUserStore } from '../store/loggedInUser'
+import { ref, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useToast } from 'vue-toastification';
+import VueMultiselect from 'vue-multiselect';
+import 'vue-multiselect/dist/vue-multiselect.css';
 import {
   getClientById,
   getClientEvents,
@@ -246,188 +13,220 @@ import {
   deregisterAttendee,
   updateClient,
   deleteClientbyId
-} from '../api/api'
-import { useToast } from 'vue-toastification'
+} from '../api/api';
+import { useLoggedInUserStore } from '../store/loggedInUser';
+import { useClientForm } from '../composables/useClientForm';
+import { useApi } from '../composables/useApi';
+import { formatDate } from '../utils/format';
+import ClientFields from '../components/ClientFields.vue';
+import ApiStatus from '../components/ApiStatus.vue';
 
-//Notifications
-const toast = useToast()
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+const user = useLoggedInUserStore();
 
-// MIGRATION NOTE: this.$route / this.$router -> useRoute() / useRouter()
-const route = useRoute()
-const router = useRouter()
-// MIGRATION NOTE: the old setup() block returned { v$, user }; now they are plain top-level constants
-const user = useLoggedInUserStore()
+const clientId = route.params.id;
+const { client, v$, load } = useClientForm();
 
-// MIGRATION NOTE: data() -> ref()/reactive()
-// events that the client is not registered in - to be shown in the multiselect
-const eventsFiltered = ref([])
-// events that user selects from multiselect list
-const eventsSelected = ref([])
-//variable to hold the events that the selected client is associated with
-const clientEvents = ref([])
-//variable to hold client information (a ref because the whole object is replaced when the API responds)
-const client = ref({
-  firstName: null,
-  middleName: null,
-  lastName: null,
-  email: null,
-  phoneNumber: {
-    primary: null,
-    alternate: null
-  },
-  address: {
-    line1: null,
-    line2: null,
-    city: null,
-    county: null,
-    zip: null
-  }
-})
-// stores the ID of the row that the mouse is currently hovering over (to highlight the row red)
-const hoverId = ref(null)
+const clientEvents = ref([]); // events the client is registered for
+const eventsFiltered = ref([]); // events the client could be added to
+const eventsSelected = ref([]);
+const busy = ref(false);
 
-// MIGRATION NOTE: validations() option -> rules object passed to useVuelidate(rules, state)
-const rules = {
-  client: {
-    firstName: { required },
-    lastName: { required },
-    email: { required, email },
-    phoneNumber: {
-      primary: {
-        required,
-        numeric,
-        minLength: minLength(10),
-        maxLength: maxLength(10)
-      }
-    },
-    address: {
-      city: { required }
-    }
-  }
-}
-const v$ = useVuelidate(rules, { client })
+// initial load of the client record
+const clientLoad = useApi(() => getClientById(clientId));
 
-// MIGRATION NOTE: async mounted() -> onMounted()
-// when component is mounted, data is loaded:
-// client information, events the client is registered in, and events the client is not registered in
-onMounted(async () => {
+async function refreshEvents() {
   try {
-    const [clientResponse, clientEventsResponse, nonClientEventsResponse] = await Promise.all([
-      getClientById(route.params.id),
-      getClientEvents(route.params.id),
-      getNonClientEvents(route.params.id)
-    ])
-
-    client.value = clientResponse
-    clientEvents.value = clientEventsResponse
-    eventsFiltered.value = nonClientEventsResponse
-  } catch (error) {
-    toast.error(error.message)
+    const [mine, others] = await Promise.all([getClientEvents(clientId), getNonClientEvents(clientId)]);
+    clientEvents.value = mine;
+    eventsFiltered.value = others;
+  } catch (err) {
+    toast.error(err.message);
   }
-})
-
-// method called to format the event date
-function formatDate(date) {
-  const isoDate = new Date(date)
-  const year = isoDate.getUTCFullYear()
-  const month = String(isoDate.getUTCMonth() + 1).padStart(2, '0')
-  const day = String(isoDate.getUTCDate()).padStart(2, '0')
-  return `${month}/${day}/${year}`
 }
 
-// MIGRATION NOTE: methods.nameWithDate -> plain function (custom label for multiselect)
-function nameWithDate({ name, date }) {
-  return `${name} (${formatDate(date)})`
+async function loadAll() {
+  const record = await clientLoad.execute();
+  if (record) {
+    load(record);
+    await refreshEvents();
+  }
 }
+onMounted(loadAll);
 
-// method called to remove client from event
-async function removeClientFromEvent(clientId, eventId) {
-  // remove client ID from the "attendees" array for that event
+const nameWithDate = ({ name, date }) => `${name} (${formatDate(date)})`;
+
+async function removeClientFromEvent(eventId) {
   try {
-    const response = await deregisterAttendee(eventId, clientId)
-    // B1: the server answers with a string or { message: 'Not registered' }
-    toast.success(typeof response === 'string' ? response : response.message)
-  } catch (error) {
-    toast.error(error.message)
+    const res = await deregisterAttendee(eventId, clientId);
+    toast.success(res.message);
+  } catch (err) {
+    toast.error(err.message);
   }
-  // update events for which client is registered, and events for which client is not registered
-  try {
-    clientEvents.value = await getClientEvents(route.params.id)
-    eventsFiltered.value = await getNonClientEvents(route.params.id)
-  } catch (error) {
-    toast.error(error.message)
-  }
+  await refreshEvents();
 }
 
-// method called to add client to an event
 async function addClientToEvent() {
-  try {
-    const clientId = client.value._id
-    const events = eventsSelected.value.map((event) => event._id)
-    const promises = []
-
-    for (const eventId of events) {
-      promises.push(registerAttendee(eventId, clientId))
-    }
-
-    Promise.all(promises)
-      .then(async () => {
-        try {
-          clientEvents.value = await getClientEvents(route.params.id)
-          eventsFiltered.value = await getNonClientEvents(route.params.id)
-          eventsSelected.value = []
-        } catch (error) {
-          toast.error(error.message)
-        }
-      })
-      .catch((error) => {
-        toast.error(error.message)
-      })
-  } catch (error) {
-    toast.error(error.message)
-  }
+  busy.value = true;
+  const results = await Promise.allSettled(
+    eventsSelected.value.map((event) => registerAttendee(event._id, clientId))
+  );
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length) toast.error(failed[0].reason.message);
+  const added = results.length - failed.length;
+  if (added) toast.success(`Client added to ${added} event${added > 1 ? 's' : ''}`);
+  eventsSelected.value = [];
+  await refreshEvents();
+  busy.value = false;
 }
 
-// update client information
 async function submitUpdateClient() {
-  // Trigger validation
-  v$.value.$validate()
-  if (v$.value.$error) {
-    // Form is invalid, do not proceed
-    return
+  if (!(await v$.value.$validate())) {
+    toast.error('Please fix the highlighted fields');
+    return;
   }
-
+  busy.value = true;
   try {
-    const response = await updateClient(route.params.id, client.value)
-    router.push('/findclient')
-    toast.success(response)
-  } catch (error) {
-    toast.error(error.message)
+    await updateClient(clientId, client);
+    toast.success('Client updated successfully');
+    router.push('/findclient');
+  } catch (err) {
+    toast.error(err.message);
+  } finally {
+    busy.value = false;
   }
 }
 
-// method called when user attempts to delete client
 async function submitDeleteClient() {
+  if (!window.confirm(`Delete ${client.firstName} ${client.lastName}? This cannot be undone.`)) return;
+  busy.value = true;
   try {
-    const response = await deleteClientbyId(route.params.id)
-    toast.success(response)
-    router.push('/findclient')
-  } catch (error) {
-    toast.error(error.message)
+    await deleteClientbyId(clientId);
+    toast.success('Client deleted successfully');
+    router.push('/findclient');
+  } catch (err) {
+    toast.error(err.message);
+  } finally {
+    busy.value = false;
   }
 }
 </script>
 
-<!--Style for multiselect-->
-<style src="vue-multiselect/dist/vue-multiselect.css"></style>
+<template>
+  <main>
+    <h1 class="font-bold text-4xl text-red-700 tracking-widest text-center mt-10">Client Details</h1>
+    <div class="px-10 py-20">
+      <ApiStatus
+        :loading="clientLoad.loading.value"
+        :error="clientLoad.error.value"
+        loading-text="Loading client..."
+        @retry="loadAll"
+      >
+        <p v-if="!user.isEditor" class="mb-6 italic text-gray-600">
+          You have view-only access. Only editors can change client details.
+        </p>
+        <ClientFields v-model="client" :v="v$" :readonly="!user.isEditor" />
 
-<style scoped>
-.remove-btn-wrapper {
-  display: inline-block;
-  position: relative;
-}
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
+          <div></div>
+          <div class="flex justify-between mt-10 mr-20">
+            <button
+              type="button"
+              class="bg-green-700 disabled:opacity-50 text-white rounded"
+              :disabled="!user.isEditor || busy"
+              @click="submitUpdateClient"
+            >
+              Update Client
+            </button>
+          </div>
+          <div class="flex justify-between mt-10 mr-20">
+            <button
+              type="button"
+              class="bg-red-700 disabled:opacity-50 text-white rounded"
+              :disabled="!user.isEditor || busy"
+              @click="submitDeleteClient"
+            >
+              Delete Client
+            </button>
+          </div>
+          <div class="flex justify-between mt-10 mr-20">
+            <button type="button" class="border border-red-700 bg-white text-red-700 rounded" @click="router.back()">
+              Go back
+            </button>
+          </div>
+        </div>
+      </ApiStatus>
+    </div>
 
-.remove-btn:hover {
-  color: black;
-}
-</style>
+    <template v-if="clientLoad.data.value">
+      <hr class="mt-10 mb-10" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10 mr-10 mb-10">
+        <div class="ml-10">
+          <h2 class="text-2xl font-bold">Events for Client</h2>
+          <h3 class="italic">Click table row to view event details</h3>
+        </div>
+        <div class="flex flex-col col-span-2">
+          <table class="min-w-full shadow-md rounded">
+            <thead class="bg-gray-50 text-xl">
+              <tr>
+                <th class="p-4 text-left">Event Name</th>
+                <th class="p-4 text-left">Date</th>
+                <th v-if="user.isEditor" class="p-4"><span class="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-300">
+              <tr v-if="!clientEvents.length">
+                <td colspan="3" class="p-4 text-center italic text-gray-500">
+                  Not registered for any events
+                </td>
+              </tr>
+              <tr
+                v-for="event in clientEvents"
+                :key="event._id"
+                class="cursor-pointer hover:bg-red-50"
+                @click="router.push({ name: 'eventdetails', params: { id: event._id } })"
+              >
+                <td class="p-2 text-left">{{ event.name }}</td>
+                <td class="p-2 text-left">{{ formatDate(event.date) }}</td>
+                <td v-if="user.isEditor" class="p-2 text-right">
+                  <button
+                    type="button"
+                    class="text-gray-500 hover:text-black"
+                    :title="`Remove from ${event.name}`"
+                    @click.stop="removeClientFromEvent(event._id)"
+                  >
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-if="user.isEditor" class="flex flex-col">
+          <VueMultiselect
+            v-model="eventsSelected"
+            :options="eventsFiltered"
+            :custom-label="nameWithDate"
+            :multiple="true"
+            :close-on-select="true"
+            placeholder="Select Events to be added"
+            track-by="_id"
+          />
+          <div class="flex justify-between">
+            <button
+              type="button"
+              class="mt-5 bg-red-700 disabled:opacity-50 text-white rounded"
+              :disabled="eventsSelected.length === 0 || busy"
+              @click="addClientToEvent"
+            >
+              Add Client to Selected Events
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </main>
+</template>

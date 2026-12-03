@@ -1,153 +1,109 @@
-<!-- This view displays a list of clients. The user can search for clients, and click on a client to redirect to another component to view that client's information -->
+<!-- Lists clients; users can search and click a row to open the client's details -->
+<script setup>
+import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { getClients, searchClients } from '../api/api';
+import { useApi } from '../composables/useApi';
+import { fullName } from '../utils/format';
+import DataTable from '../components/DataTable.vue';
+import ApiStatus from '../components/ApiStatus.vue';
+
+const router = useRouter();
+
+const searchBy = ref('Client Name');
+const firstName = ref('');
+const lastName = ref('');
+const phoneNumber = ref('');
+
+// null = list everything; otherwise the active search query.
+// execute() always re-runs the current mode, so Retry repeats whatever failed.
+const activeQuery = ref(null);
+const { data: clients, loading, error, execute } = useApi(() =>
+  activeQuery.value ? searchClients(activeQuery.value) : getClients()
+);
+
+const columns = [
+  { label: 'Name', field: 'lastName', render: fullName, sortBy: (c) => `${c.lastName} ${c.firstName}` },
+  { label: 'Phone number', field: 'phoneNumber.primary' },
+  { label: 'City', field: 'address.city' }
+];
+
+onMounted(execute);
+
+function handleSubmitForm() {
+  if (searchBy.value === 'Client Name') {
+    if (!firstName.value && !lastName.value) return;
+    activeQuery.value = { searchBy: 'name', firstName: firstName.value, lastName: lastName.value };
+  } else {
+    if (!phoneNumber.value) return;
+    activeQuery.value = { searchBy: 'number', phoneNumber: phoneNumber.value };
+  }
+  execute();
+}
+
+function clearSearch() {
+  firstName.value = '';
+  lastName.value = '';
+  phoneNumber.value = '';
+  activeQuery.value = null;
+  execute();
+}
+
+const openClient = (client) => router.push({ name: 'clientdetails', params: { id: client._id } });
+</script>
+
 <template>
   <main>
-    <div>
-      <!--Header-->
-      <h1 class="font-bold text-4xl text-red-700 tracking-widest text-center mt-10">
-        Find Client
-      </h1>
-    </div>
+    <h1 class="font-bold text-4xl text-red-700 tracking-widest text-center mt-10">Find Client</h1>
     <div class="px-10 pt-20">
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
-        <!--Search Client By selection-->
+      <form
+        class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10"
+        @submit.prevent="handleSubmitForm"
+      >
         <h2 class="text-2xl font-bold">Search Client By</h2>
-        <!-- Displays Client Name search field -->
         <div class="flex flex-col">
-          <select
-            class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-            v-model="searchBy">
+          <select v-model="searchBy" aria-label="Search client by" class="form-input">
             <option value="Client Name">Client Name</option>
             <option value="Client Number">Client Number</option>
           </select>
         </div>
-        <!--Input box for searching by Client First Name-->
-        <div class="flex flex-col" v-if="searchBy === 'Client Name'">
-          <label class="block">
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="firstName" v-on:keyup.enter="handleSubmitForm" placeholder="Enter first name" />
-          </label>
-        </div>
-        <!--Input box for searching by Client Last Name-->
-        <div class="flex flex-col" v-if="searchBy === 'Client Name'">
-          <label class="block">
-            <input type="text"
-              class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-              v-model="lastName" v-on:keyup.enter="handleSubmitForm" placeholder="Enter last name" />
-          </label>
-        </div>
-        <!-- Displays Client Number search field -->
-        <div class="flex flex-col" v-if="searchBy === 'Client Number'">
-          <input
-            class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-            type="text" v-model="phoneNumber" v-on:keyup.enter="handleSubmitForm"
-            placeholder="Enter Client Phone Number" />
-        </div>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
-        <div></div>
-        <div></div>
-        <!--Clear Search button-->
-        <div class="mt-5 grid-cols-2">
-          <button class="mr-10 border border-red-700 bg-white text-red-700 rounded" @click="loadData" type="submit">
+        <template v-if="searchBy === 'Client Name'">
+          <input v-model="firstName" type="text" class="form-input" placeholder="Enter first name" aria-label="First name" />
+          <input v-model="lastName" type="text" class="form-input" placeholder="Enter last name" aria-label="Last name" />
+        </template>
+        <input
+          v-else
+          v-model="phoneNumber"
+          type="text"
+          class="form-input"
+          placeholder="Enter Client Phone Number"
+          aria-label="Phone number"
+        />
+        <div class="md:col-start-3 md:col-span-2 mt-5 flex gap-4">
+          <button class="border border-red-700 bg-white text-red-700 rounded" type="button" @click="clearSearch">
             Clear Search
           </button>
-          <!--Search Client button-->
-          <button class="bg-red-700 text-white rounded" @click="handleSubmitForm" type="submit">
-            Search Client
-          </button>
+          <button class="bg-red-700 text-white rounded" type="submit">Search Client</button>
         </div>
-      </div>
+      </form>
     </div>
 
     <hr class="mt-10 mb-10" />
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-10 mb-10">
       <div class="ml-10">
         <h2 class="text-2xl font-bold">List of Clients</h2>
         <h3 class="italic">Click table row to view client details</h3>
       </div>
-      <!--Table showing list of Clients-->
       <div class="flex flex-col col-span-2">
-        <!-- Loading state -->
-        <p v-if="loading" class="p-8 text-2xl text-center text-gray-500 animate-pulse">Loading...</p>
-        <!-- Error state with retry -->
-        <div v-else-if="error" class="p-4 bg-red-50 text-red-900" role="alert">
-          <p class="font-bold">{{ error }}</p>
-          <button class="mt-2 bg-red-700 text-white rounded" type="button" @click="execute">Retry</button>
-        </div>
-        <!-- Table (shows its own "No results" row when empty) -->
-        <DataTable v-else :columns="columns" :rows="clients || []" @row-click="openClient" />
+        <ApiStatus :loading="loading" :error="error" loading-text="Loading clients..." @retry="execute">
+          <DataTable
+            :columns="columns"
+            :rows="clients || []"
+            :empty-message="activeQuery ? 'No clients match your search.' : 'No clients have been added yet.'"
+            @row-click="openClient"
+          />
+        </ApiStatus>
       </div>
     </div>
   </main>
 </template>
-
-<script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { getClients, searchClients } from '../api/api'
-import { useApi } from '../composables/useApi'
-import DataTable from '../components/DataTable.vue'
-
-const router = useRouter()
-
-// MIGRATION NOTE: data() -> ref()
-// Parameters for search to occur
-const searchBy = ref('')
-const firstName = ref('')
-const lastName = ref('')
-const phoneNumber = ref('')
-// the search currently applied (null = show every client)
-const activeQuery = ref(null)
-
-// MIGRATION NOTE: the hand-written loading/error/try-catch is replaced by the useApi composable.
-// (hoverId moved into DataTable)
-const { data: clients, loading, error, execute } = useApi(() =>
-  activeQuery.value ? searchClients(activeQuery.value) : getClients()
-)
-
-// columns shown by DataTable (the shared DataTable uses `field` to pick the value and to sort)
-const columns = [
-  {
-    label: 'Name',
-    field: 'lastName', // sorts by last name; render() controls what is displayed
-    render: (c) => `${c.firstName} ${c.lastName}`
-  },
-  { label: 'Phone number', field: 'phoneNumber.primary' },
-  { label: 'City', field: 'address.city' }
-]
-
-// MIGRATION NOTE: mounted() -> onMounted()
-onMounted(execute)
-
-// MIGRATION NOTE: methods.loadData -> plain function. Resets search fields and reloads all clients
-function loadData() {
-  searchBy.value = ''
-  firstName.value = ''
-  lastName.value = ''
-  phoneNumber.value = ''
-  activeQuery.value = null
-  execute()
-}
-
-// function called when user searches for clients
-function handleSubmitForm() {
-  // if user searched by client name
-  if (searchBy.value === 'Client Name') {
-    if (firstName.value || lastName.value) {
-      activeQuery.value = { searchBy: 'name', firstName: firstName.value, lastName: lastName.value }
-      execute()
-    }
-    // if user searches by client phone number
-  } else if (searchBy.value === 'Client Number') {
-    if (phoneNumber.value) {
-      activeQuery.value = { searchBy: 'number', phoneNumber: phoneNumber.value }
-      execute()
-    }
-  }
-}
-
-function openClient(client) {
-  router.push({ name: 'clientdetails', params: { id: client._id } })
-}
-</script>

@@ -1,196 +1,103 @@
 // This file contains the data models of the collections in the MongoDB database
+//
+// Tenant isolation: clients, events and services all carry a required `orgId`.
+// Every route reads/writes them through utils/withOrg.js. (Older template data
+// used `orgs` / `org` instead - `npm run db:init` migrates those documents.)
 
-//Import functionalities
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
+
+const orgRef = {
+  type: Schema.Types.ObjectId,
+  ref: 'org',
+  required: [true, 'orgId is required'],
+  index: true
+};
+
+const addressSchema = {
+  line1: { type: String, trim: true },
+  line2: { type: String, trim: true },
+  city: { type: String, trim: true },
+  county: { type: String, trim: true },
+  zip: { type: String, trim: true }
+};
 
 // collection for org
 const orgDataSchema = new Schema(
   {
-    _id: {
-      type: mongoose.Schema.Types.ObjectId,
-      required: true
-    },
-    name: {
-      type: String,
-      required: true
-    }
+    _id: { type: Schema.Types.ObjectId, required: true },
+    name: { type: String, required: true }
   },
-  {
-    collection: 'org'
-  }
+  { collection: 'org' }
 );
 
-// collection for app users
+// collection for app users (passwords are bcrypt hashes - never plaintext)
 const userDataSchema = new Schema(
   {
-    _id: {
-      type: mongoose.Schema.Types.ObjectId,
-      required: true
-    },
-    username: {
-      type: String,
-      required: true
-    },
-    password: {
-      type: String,
-      required: true
-    },
-    role: {
-      type: String,
-      required: true
-    },
-    org: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'org'
-    }
+    username: { type: String, required: true, trim: true },
+    password: { type: String, required: true },
+    role: { type: String, required: true, enum: ['viewer', 'editor'] },
+    org: { type: Schema.Types.ObjectId, ref: 'org', required: true }
   },
-  {
-    collection: 'users'
-  }
+  { collection: 'users' }
 );
+// a username is unique within an organization
+userDataSchema.index({ username: 1, org: 1 }, { unique: true });
 
 // collection for clients
 const clientDataSchema = new Schema(
   {
-    _id: {
-      type: mongoose.Schema.Types.ObjectId,
-      default: () => new mongoose.Types.ObjectId()
-    },
-    firstName: {
-      type: String,
-      required: true
-    },
-    middleName: {
-      type: String
-    },
-    lastName: {
-      type: String,
-      required: true
-    },
+    orgId: orgRef,
+    firstName: { type: String, required: [true, 'First name is required'], trim: true },
+    middleName: { type: String, trim: true },
+    lastName: { type: String, required: [true, 'Last name is required'], trim: true },
     email: {
-      type: String
+      type: String,
+      trim: true,
+      match: [/^$|^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email is not valid']
     },
     phoneNumber: {
       primary: {
         type: String,
-        required: true
+        required: [true, 'Primary phone number is required'],
+        match: [/^\d{10}$/, 'Phone number must be exactly 10 digits']
       },
-      alternate: {
-        type: String
-      }
+      alternate: { type: String }
     },
     address: {
-      line1: {
-        type: String
-      },
-      line2: {
-        type: String
-      },
-      city: {
-        type: String,
-        required: true
-      },
-      county: {
-        type: String
-      },
-      zip: {
-        type: String
-      }
-    },
-    orgs: {
-      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'org' }],
-      required: true,
-      validate: [(org) => org.length > 0, 'needs at least one org']
+      ...addressSchema,
+      city: { type: String, required: [true, 'City is required'], trim: true }
     }
   },
-  {
-    collection: 'clients'
-  }
+  { collection: 'clients', timestamps: true }
 );
 
 // collection for events
 const eventDataSchema = new Schema(
   {
-    _id: {
-      type: mongoose.Schema.Types.ObjectId,
-      default: () => new mongoose.Types.ObjectId()
-    },
-    org: {
-      type: mongoose.Schema.Types.ObjectId,
-      required: true
-    },
-    name: {
-      type: String,
-      required: true
-    },
-    services: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'services'
-      }
-    ],
-    date: {
-      type: Date,
-      required: true
-    },
-    address: {
-      line1: {
-        type: String
-      },
-      line2: {
-        type: String
-      },
-      city: {
-        type: String
-      },
-      county: {
-        type: String
-      },
-      zip: {
-        type: String
-      }
-    },
-    description: {
-      type: String
-    },
-    attendees: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'clients'
-      }
-    ]
+    orgId: orgRef,
+    name: { type: String, required: [true, 'Event name is required'], trim: true },
+    services: [{ type: Schema.Types.ObjectId, ref: 'services' }],
+    date: { type: Date, required: [true, 'Event date is required'] },
+    address: addressSchema,
+    description: { type: String },
+    // registrations: one entry per client, kept unique with $addToSet
+    attendees: [{ type: Schema.Types.ObjectId, ref: 'clients' }]
   },
-  {
-    collection: 'events'
-  }
+  { collection: 'events', timestamps: true }
 );
+eventDataSchema.index({ orgId: 1, date: -1 });
+eventDataSchema.index({ attendees: 1 });
 
 // collection for services
 const serviceDataSchema = new Schema(
   {
-    _id: {
-      type: mongoose.Schema.Types.ObjectId,
-      default: () => new mongoose.Types.ObjectId()
-    },
-    name: {
-      type: String,
-      required: true
-    },
-    description: {
-      type: String
-    },
-    status: {
-      type: String
-    },
-    org: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'org'
-    }
+    orgId: orgRef,
+    name: { type: String, required: [true, 'Service name is required'], trim: true },
+    description: { type: String },
+    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' }
   },
-  {
-    collection: 'services'
-  }
+  { collection: 'services', timestamps: true }
 );
 
 // create models from mongoose schemas
@@ -200,5 +107,4 @@ const orgs = mongoose.model('org', orgDataSchema);
 const events = mongoose.model('events', eventDataSchema);
 const services = mongoose.model('services', serviceDataSchema);
 
-// package the models in an object to export
 module.exports = { clients, orgs, events, users, services };

@@ -1,69 +1,48 @@
-<template>
-  <div>
-    <canvas class="p-10" ref="attendanceChart"></canvas>
-  </div>
-</template>
-
+<!-- Bar chart of event attendance (dashboard) -->
 <script setup>
-import { ref, onMounted } from 'vue'
-import { Chart, registerables } from 'chart.js'
-import { Colors } from 'chart.js'
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
+import { Chart, registerables, Colors } from 'chart.js';
 
-Chart.register(...registerables)
-Chart.register(Colors)
+Chart.register(...registerables, Colors);
 
-// MIGRATION NOTE: Options API `props: {}` -> defineProps
 const props = defineProps({
-  label: {
-    type: Array
-  },
-  chartData: {
-    type: Array
-  }
-})
+  label: { type: Array, default: () => [] },
+  chartData: { type: Array, default: () => [] }
+});
 
-// MIGRATION NOTE: this.$refs.attendanceChart -> template ref with the same name
-const attendanceChart = ref(null)
+const canvas = ref(null);
+let chart = null;
 
-// MIGRATION NOTE: async mounted() -> onMounted() (the `await` on the Chart constructor was not needed)
-onMounted(() => {
-  new Chart(attendanceChart.value, {
+function render() {
+  chart?.destroy(); // a canvas can only hold one chart
+  chart = new Chart(canvas.value, {
     type: 'bar',
     data: {
       labels: props.label,
-      datasets: [
-        {
-          borderWidth: 1,
-          data: props.chartData
-        }
-      ]
+      datasets: [{ borderWidth: 1, data: props.chartData }]
     },
     options: {
       scales: {
-        y: {
-          ticks: {
-            stepSize: 1
-          }
-        },
-        x: {
-          gridLines: {
-            display: false
-          }
-        }
+        y: { beginAtZero: true, ticks: { stepSize: 1 } },
+        x: { grid: { display: false } }
       },
       plugins: {
-        legend: {
-          display: false
-        },
-        title: {
-          display: true,
-          text: 'Attendance Chart'
-        }
+        legend: { display: false },
+        title: { display: true, text: 'Attendance Chart' }
       },
       responsive: true,
       maintainAspectRatio: true
     }
-  })
-})
+  });
+}
+
+onMounted(render);
+watch(() => [props.label, props.chartData], render);
+onBeforeUnmount(() => chart?.destroy());
 </script>
 
+<template>
+  <div>
+    <canvas ref="canvas" class="p-10" role="img" aria-label="Event attendance bar chart"></canvas>
+  </div>
+</template>

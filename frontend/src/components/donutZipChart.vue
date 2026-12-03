@@ -1,54 +1,44 @@
-<template>
-  <div class="w-1/2">
-    <canvas class="p-10" ref="zipChart"></canvas>
-  </div>
-</template>
-
+<!-- Doughnut chart of clients by zip code (dashboard) -->
 <script setup>
-import { ref, onMounted } from 'vue'
-import { Chart, registerables } from 'chart.js'
-Chart.register(...registerables)
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
+import { Chart, registerables, Colors } from 'chart.js';
 
-// MIGRATION NOTE: Options API `props: {}` -> defineProps
-//define props (label and chartData)
+Chart.register(...registerables, Colors);
+
 const props = defineProps({
-  label: {
-    type: Array
-  },
-  chartData: {
-    type: Array
-  }
-})
+  label: { type: Array, default: () => [] },
+  chartData: { type: Array, default: () => [] }
+});
 
-// MIGRATION NOTE: this.$refs.zipChart -> template ref with the same name
-const zipChart = ref(null)
+const canvas = ref(null);
+let chart = null;
 
-// MIGRATION NOTE: async mounted() -> onMounted() (the `await` on the Chart constructor was not needed)
-onMounted(() => { //uses the data to load the chart's values
-  new Chart(zipChart.value, {
+function render() {
+  chart?.destroy();
+  chart = new Chart(canvas.value, {
     type: 'doughnut',
     data: {
       labels: props.label,
-      datasets: [
-        {
-          borderWidth: 1,
-          data: props.chartData
-        }
-      ]
+      datasets: [{ borderWidth: 1, data: props.chartData }]
     },
     options: {
       plugins: {
-        legend: {
-          display: false
-        },
-        title: {
-          display: true,
-          text: 'Clients by Zip Code'
-        }
+        legend: { display: true, position: 'bottom' },
+        title: { display: true, text: 'Clients by Zip Code' }
       },
       responsive: true,
       maintainAspectRatio: true
     }
-  })
-})
+  });
+}
+
+onMounted(render);
+watch(() => [props.label, props.chartData], render);
+onBeforeUnmount(() => chart?.destroy());
 </script>
+
+<template>
+  <div class="w-1/2">
+    <canvas ref="canvas" class="p-10" role="img" aria-label="Clients by zip code chart"></canvas>
+  </div>
+</template>
