@@ -1,55 +1,69 @@
+<!-- Login view -->
+<script setup>
+import { ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useToast } from 'vue-toastification';
+import { useLoggedInUserStore } from '../store/loggedInUser';
 
-<!-- This is the login view. Users can login by entering a correct username and password -->
+const store = useLoggedInUserStore();
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+
+const username = ref('');
+const password = ref('');
+const submitting = ref(false);
+const errorMessage = ref(
+  route.query.expired ? 'Your session has expired. Please log in again.' : ''
+);
+
+async function submit() {
+  errorMessage.value = '';
+  if (!username.value.trim() || !password.value) {
+    errorMessage.value = 'Username and password are required.';
+    return;
+  }
+  submitting.value = true;
+  try {
+    await store.login(username.value.trim(), password.value);
+    toast.success('Login successful!');
+    // go back to the page the user originally asked for (only internal paths)
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+      ? route.query.redirect
+      : '/';
+    router.push(redirect);
+  } catch (err) {
+    errorMessage.value = err.message; // already readable, from the API interceptor
+  } finally {
+    submitting.value = false;
+  }
+}
+</script>
+
 <template>
   <div>
-    <!--Header-->
     <h1 class="font-bold text-4xl text-red-700 tracking-widest text-center mt-10">Welcome</h1>
-
-    <!--Form-->
-    <form @submit.prevent="store.login(username, password)" novalidate="true">
+    <form novalidate @submit.prevent="submit">
       <div class="flex justify-center mt-10">
         <label>
           <span class="text-gray-700">Username</span>
           <span style="color: #ff0000">*</span>
-          <input
-            type="text"
-            class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-            placeholder
-            v-model="username"
-          />
+          <input v-model="username" type="text" autocomplete="username" class="form-input" />
         </label>
       </div>
-
       <div class="flex justify-center mt-10">
         <label>
           <span class="text-gray-700">Password</span>
           <span style="color: #ff0000">*</span>
-          <input
-            type="password"
-            class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-            placeholder
-            v-model="password"
-          />
+          <input v-model="password" type="password" autocomplete="current-password" class="form-input" />
         </label>
       </div>
-
-      <!--Login button-->
+      <p v-if="errorMessage" role="alert" class="text-center text-red-600 mt-6">{{ errorMessage }}</p>
       <div class="flex justify-center mt-10">
-        <button class="bg-red-700 text-white rounded" type="submit">Login</button>
+        <button class="bg-red-700 text-white rounded disabled:opacity-50" type="submit" :disabled="submitting">
+          {{ submitting ? 'Logging in...' : 'Login' }}
+        </button>
       </div>
     </form>
   </div>
 </template>
-
-<script setup>
-import { ref } from "vue";
-import { useLoggedInUserStore } from "../store/loggedInUser";
-
-// MIGRATION_NOTE: Converted from Options API to Composition API using script setup.
-// MIGRATION_NOTE: Replaced data() properties with ref() while preserving Pinia login functionality.
-
-const username = ref("");
-const password = ref("");
-
-const store = useLoggedInUserStore();
-</script>

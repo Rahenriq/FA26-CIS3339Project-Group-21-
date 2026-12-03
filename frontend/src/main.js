@@ -1,38 +1,37 @@
-import { createApp, markRaw } from "vue";
-import router from "./router";
-import App from "./App.vue";
-import "./index.css";
-import Toast from "vue-toastification";
-// Import the CSS or use your own!
-import "vue-toastification/dist/index.css";
-//state management library
-import { createPinia } from 'pinia'
-import { useLoggedInUserStore } from './store/loggedInUser'
-import { setUnauthorizedHandler } from './api/api'
+import { createApp, markRaw } from 'vue';
+import { createPinia } from 'pinia';
+import Toast from 'vue-toastification';
+import 'vue-toastification/dist/index.css';
+
+import App from './App.vue';
+import router from './router';
+import './index.css';
+import { setUnauthorizedHandler } from './api/api';
+import { useLoggedInUserStore } from './store/loggedInUser';
 
 const app = createApp(App);
 
-//create a pinia root store
 const pinia = createPinia();
-//pinia should be able to use router - has to be setup as plugin
+// lets store actions navigate (this.$router)
 pinia.use(({ store }) => {
-  store.$router = markRaw(router)
+  store.$router = markRaw(router);
+});
+app.use(pinia);
+
+// F4: restore a saved, unexpired session BEFORE the router's first navigation,
+// so a page refresh doesn't bounce a logged-in user to /login.
+const user = useLoggedInUserStore();
+user.restoreSession();
+
+// F2: any 401 from the API clears the session and sends the user to /login
+setUnauthorizedHandler(() => {
+  user.clearSession();
+  const current = router.currentRoute.value;
+  if (current.name !== 'login') {
+    router.push({ name: 'login', query: { redirect: current.fullPath, expired: '1' } });
+  }
 });
 
-//add pinia object to our instance
-app.use(pinia)
-// used claude to help us format the code for F4 (to restore the session on page refresh)//
-const userStore = useLoggedInUserStore(pinia)
-userStore.restoreSession()
-app.use(router); //claude helped moved the router for formatting and running purposed
-
-// F2: when the axios interceptor sees a 401, clear Pinia state and go to /login
-setUnauthorizedHandler(() => {
-  userStore.clearSession()
-  router.push('/login')
-})
-const options = {
-  position: 'bottom-right'
-};
-app.use(Toast, options);
-app.mount("#app");
+app.use(router);
+app.use(Toast, { position: 'bottom-right' });
+app.mount('#app');

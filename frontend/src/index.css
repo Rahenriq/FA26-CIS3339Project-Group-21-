@@ -2,11 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  /* shared input styling (was repeated on every input in the template) */
+  .form-input {
+    @apply w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50;
+  }
+}
+
 button {
   padding: 10px;
 }
 
-/* color in row in tables for selction*/
+/* color in row in tables for selection */
 .hoverRow {
   background-color: rgba(255, 0, 0, 0.1);
   transition: background-color 0.3s ease-in-out;
